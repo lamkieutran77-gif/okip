@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chấm Điểm Phát Âm Tiếng Anh (US)</title>
+    <style>
+        :root {
+            --primary: #4A90E2;
+            --success: #2ECC71;
+            --danger: #E74C3C;
+            --dark: #2C3E50;
+            --light: #F8F9FA;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #eef2f3;
+            color: var(--dark);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+        .container {
+            max-width: 600px;
+            width: 100%;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: var(--primary);
+            margin-bottom: 25px;
+        }
+        .level-tabs {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            gap: 10px;
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid var(--primary);
+            background: transparent;
+            color: var(--primary);
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .tab-btn.active, .tab-btn:hover {
+            background: var(--primary);
+            color: white;
+        }
+        .practice-box {
+            background: var(--light);
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 5px solid var(--primary);
+            margin-bottom: 20px;
+        }
+        .sentence-display {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: #333;
+        }
+        .translation {
+            font-style: italic;
+            color: #666;
+            font-size: 14px;
+        }
+        .control-btns {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        button.action-btn {
+            flex: 1;
+            padding: 12px;
+            font-size: 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            color: white;
+            transition: 0.2s;
+        }
+        .btn-listen { background-color: #9b59b6; }
+        .btn-speak { background-color: var(--success); }
+        .btn-speak.recording { background-color: var(--danger); animation: pulse 1.5s infinite; }
+        .btn-next { background-color: #f39c12; }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.6; }
+            100% { opacity: 1; }
+        }
+
+        .result-box {
+            padding: 15px;
+            border-radius: 8px;
+            display: none;
+            margin-top: 15px;
+        }
+        .score {
+            font-size: 24px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        .comparison {
+            font-size: 16px;
+            line-height: 1.5;
+        }
+        .matched { color: var(--success); font-weight: bold; }
+        .mismatched { color: var(--danger); text-decoration: line-through; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Luyện Phát Âm Mỹ 🇺🇸</h1>
+    
+    <div class="level-tabs">
+        <button class="tab-btn active" onclick="changeLevel('A1')">A1</button>
+        <button class="tab-btn" onclick="changeLevel('A2')">A2</button>
+        <button class="tab-btn" onclick="changeLevel('B1')">B1</button>
+        <button class="tab-btn" onclick="changeLevel('B2')">B2</button>
+    </div>
+
+    <div class="practice-box">
+        <div class="sentence-display" id="targetSentence">Loading...</div>
+        <div class="translation" id="translationDisplay">Đang tải...</div>
+    </div>
+
+    <div class="control-btns">
+        <button class="action-btn btn-listen" onclick="speakStandard()">Nghe mẫu</button>
+        <button class="action-btn btn-speak" id="speakBtn" onclick="toggleRecognition()">Bấm để nói</button>
+        <button class="action-btn btn-next" onclick="nextSentence()">Câu tiếp theo</button>
+    </div>
+
+    <div class="result-box" id="resultBox">
+        <div class="score" id="scoreDisplay">0%</div>
+        <div class="comparison">
+            <strong>Bạn đã nói:</strong> <span id="userVoiceDisplay"></span>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Dữ liệu các câu mẫu theo cấp độ (Chuẩn giọng Mỹ)
+    const data = {
+        A1: [
+            { en: "Hello, nice to meet you.", vi: "Xin chào, rất vui được gặp bạn." },
+            { en: "Where are you from?", vi: "Bạn từ đâu đến?" },
+            { en: "I like to drink coffee in the morning.", vi: "Tôi thích uống cà phê vào buổi sáng." }
+        ],
+        A2: [
+            { en: "Could you tell me how to get to the train station?", vi: "Bạn có thể chỉ tôi đường đến ga tàu hỏa không?" },
+            { en: "I am planning to go shopping this weekend.", vi: "Tôi đang lên kế hoạch đi mua sắm cuối tuần này." },
+            { en: "What is your favorite type of music?", vi: "Loại nhạc yêu thích của bạn là gì?" }
+        ],
+        B1: [
+            { en: "In my opinion, learning English requires a lot of patience.", vi: "Theo ý kiến của tôi, học tiếng Anh đòi hỏi rất nhiều sự kiên nhẫn." },
+            { en: "If it rains tomorrow, we will have to cancel the picnic.", vi: "Nếu ngày mai trời mưa, chúng ta sẽ phải hủy buổi dã ngoại." },
+            { en: "She has been working as a software developer for three years.", vi: "Cô ấy đã làm việc như một nhà phát triển phần mềm được 3 năm." }
+        ],
+        B2: [
+            { en: "Despite the economic crisis, the company managed to increase its profits.", vi: "Bất chấp cuộc khủng hoảng kinh tế, công ty vẫn xoay sở để tăng lợi nhuận." },
+            { en: "We need to analyze the data carefully before making a final decision.", vi: "Chúng ta cần phân tích dữ liệu cẩn thận trước khi đưa ra quyết định cuối cùng." },
+            { en: "Environmental sustainability has become a critical global issue.", vi: "Sự bền vững môi trường đã trở thành một vấn đề toàn cầu cấp bách." }
+        ]
+    };
+
+    let currentLevel = 'A1';
+    let currentIndex = 0;
+    let isRecording = false;
+    
+    // Cấu hình Web Speech API
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition;
+    
+    if (SpeechRecognition) {
+        recognition = new SpeechRecognition();
+        recognition.lang = 'en-US'; // Ép nhận diện theo chuẩn Anh - Mỹ
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        recognition.onresult = (event) => {
+            const userText = event.results[0][0].transcript;
+            calculateScore(userText);
+        };
+
+        recognition.onerror = (event) => {
+            alert("Có lỗi xảy ra khi nhận diện giọng nói: " + event.error);
+            stopRecording();
+        };
+
+        recognition.onend = () => {
+            stopRecording();
+        };
+    } else {
+        alert("Trình duyệt của bạn không hỗ trợ Web Speech API. Hãy dùng Google Chrome hoặc MS Edge!");
+    }
+
+    // Hàm hiển thị câu hỏi
+    function loadSentence() {
+        const currentSentence = data[currentLevel][currentIndex];
+        document.getElementById('targetSentence').innerText = currentSentence.en;
+        document.getElementById('translationDisplay').innerText = currentSentence.vi;
+        document.getElementById('resultBox').style.display = 'none';
+    }
+
+    // Đổi cấp độ
+    function changeLevel(level) {
+        currentLevel = level;
+        currentIndex = 0;
+        
+        // Cập nhật giao diện nút tab
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.classList.remove('active');
+            if(btn.innerText === level) btn.classList.add('active');
+        });
+        
+        loadSentence();
+    }
+
+    // Qua câu tiếp theo
+    function nextSentence() {
+        currentIndex = (currentIndex + 1) % data[currentLevel].length;
+        loadSentence();
+    }
+
+    // Phát âm mẫu sử dụng Text-to-Speech của trình duyệt (Giọng Mỹ)
+    function speakStandard() {
+        const text = data[currentLevel][currentIndex].en;
+        const utterance = new SpeechSynthesisUtterance(text);
+        
+        // Tìm giọng chuẩn US
+        const voices = window.speechSynthesis.getVoices();
+        const usVoice = voices.find(voice => voice.lang === 'en-US');
+        if (usVoice) utterance.voice = usVoice;
+        
+        window.speechSynthesis.speak(utterance);
+    }
+
+    // Bật/Tắt ghi âm nhận diện giọng nói
+    function toggleRecognition() {
+        if (!recognition) return;
+        if (isRecording) {
+            recognition.stop();
+        } else {
+            isRecording = true;
+            const speakBtn = document.getElementById('speakBtn');
+            speakBtn.innerText = "Đang lắng nghe... (Nói đi bạn)";
+            speakBtn.classList.add('recording');
+            recognition.start();
+        }
+    }
+
+    function stopRecording() {
+        isRecording = false;
+        const speakBtn = document.getElementById('speakBtn');
+        speakBtn.innerText = "Bấm để nói";
+        speakBtn.classList.remove('recording');
+    }
+
+    // Thuật toán so sánh chuỗi đơn giản để chấm điểm %
+    function calculateScore(userText) {
+        const targetText = data[currentLevel][currentIndex].en;
+        
+        // Chuẩn hóa chuỗi (bỏ dấu câu, viết thường)
+        const cleanText = (str) => str.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g,"").trim();
+        
+        const targetWords = cleanText(targetText).split(' ');
+        const userWords = cleanText(userText).split(' ');
+        
+        let matchCount = 0;
+        
+        // Đếm số từ khớp
+        targetWords.forEach(word => {
+            if (userWords.includes(word)) {
+                matchCount++;
+            }
+        });
+        
+        const scorePercentage = Math.round((matchCount / targetWords.length) * 100);
+        
+        // Hiển thị kết quả
+        const resultBox = document.getElementById('resultBox');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const userVoiceDisplay = document.getElementById('userVoiceDisplay');
+        
+        resultBox.style.display = 'block';
+        scoreDisplay.innerText = scorePercentage + "%";
+        
+        if(scorePercentage >= 80) {
+            resultBox.style.backgroundColor = '#D4EDDA';
+            scoreDisplay.style.color = 'var(--success)';
+        } else if(scorePercentage >= 50) {
+            resultBox.style.backgroundColor = '#FFF3CD';
+            scoreDisplay.style.color = '#f39c12';
+        } else {
+            resultBox.style.backgroundColor = '#F8D7DA';
+            scoreDisplay.style.color = 'var(--danger)';
+        }
+        
+        userVoiceDisplay.innerText = userText ? `"${userText}"` : "(Không rõ từ ngữ)";
+    }
+
+    // Khởi chạy lần đầu nạp danh sách giọng nói thích hợp
+    window.onload = () => {
+        loadSentence();
+        if (typeof speechSynthesis !== 'undefined' && speechSynthesis.onvoiceschanged !== undefined) {
+            speechSynthesis.onvoiceschanged = loadSentence;
+        }
+    };
+</script>
+
+</body>
+</html>
